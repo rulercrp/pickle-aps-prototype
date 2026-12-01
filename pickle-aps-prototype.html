@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>腌鱼工厂 · 排产管理原型</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --line:#e5e9ef; --text:#1f2937; --muted:#6b7280;
+    --primary:#0d9488; --primary-dark:#0f766e; --red:#dc2626; --amber:#d97706; --green:#16a34a;
+    --gray:#9ca3af; --radius:12px; --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text); font-size:14px; line-height:1.5;}
+  header{background:linear-gradient(135deg,#0f766e,#0d9488 60%,#14b8a6); color:#fff; padding:18px 24px;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;}
+  header h1{font-size:20px; font-weight:700; letter-spacing:.5px;}
+  header .sub{font-size:12px; opacity:.85; margin-top:2px;}
+  .month-box{display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.14); padding:6px 12px; border-radius:8px;}
+  .month-box input[type=month]{background:transparent; border:none; color:#fff; font-size:14px; font-weight:600; outline:none;}
+  .month-box input[type=month]::-webkit-calendar-picker-indicator{filter:invert(1); cursor:pointer;}
+  nav{background:var(--card); border-bottom:1px solid var(--line); padding:0 24px; display:flex; gap:4px; overflow-x:auto;}
+  nav button{border:none; background:none; padding:14px 16px; font-size:14px; color:var(--muted); cursor:pointer;
+    border-bottom:2px solid transparent; white-space:nowrap; font-weight:500;}
+  nav button.active{color:var(--primary); border-bottom-color:var(--primary); font-weight:700;}
+  nav button .badge{display:inline-block; background:var(--red); color:#fff; border-radius:10px; font-size:11px;
+    padding:0 6px; margin-left:4px; line-height:18px;}
+  main{padding:24px; max-width:1200px; margin:0 auto;}
+  section{display:none;}
+  section.active{display:block; animation:fade .18s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+  .grid{display:grid; gap:16px;}
+  .g3{grid-template-columns:repeat(3,1fr);}
+  .g2{grid-template-columns:repeat(2,1fr);}
+  .g6{grid-template-columns:repeat(6,1fr);}
+  @media(max-width:760px){.g3,.g2,.g6{grid-template-columns:1fr 1fr;}}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow);}
+  .card h3{font-size:15px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+  .card h3 .hint{font-size:12px; color:var(--muted); font-weight:400;}
+  .stat{display:flex; flex-direction:column; gap:4px;}
+  .stat .num{font-size:30px; font-weight:800; letter-spacing:-.5px;}
+  .stat .lbl{font-size:12px; color:var(--muted);}
+  .stat.red .num{color:var(--red);} .stat.amber .num{color:var(--amber);} .stat.green .num{color:var(--green);} .stat.teal .num{color:var(--primary);}
+  .bar{height:10px; background:#eef1f5; border-radius:99px; overflow:hidden;}
+  .bar > span{display:block; height:100%; border-radius:99px; background:var(--primary); transition:width .3s;}
+  .row{display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line);}
+  .row:last-child{border-bottom:none;}
+  .dot{width:10px; height:10px; border-radius:50%; flex:none; display:inline-block;}
+  .tag{display:inline-block; font-size:12px; padding:1px 8px; border-radius:6px; font-weight:600; white-space:nowrap;}
+  .tag.gray{background:#f1f5f9; color:#475569;} .tag.blue{background:#e0f2fe; color:#0369a1;}
+  .tag.green{background:#dcfce7; color:#15803d;} .tag.red{background:#fee2e2; color:#b91c1c;} .tag.amber{background:#fef3c7; color:#b45309;}
+  .btn{border:none; border-radius:8px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; transition:.15s;}
+  .btn.primary{background:var(--primary); color:#fff;} .btn.primary:hover{background:var(--primary-dark);}
+  .btn.ghost{background:#f1f5f9; color:#475569;} .btn.ghost:hover{background:#e2e8f0;}
+  .btn.danger{background:#fee2e2; color:#b91c1c;} .btn.sm{padding:4px 10px; font-size:12px;}
+  input,select{font:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; color:var(--text);}
+  input:focus,select:focus{outline:none; border-color:var(--primary);}
+  .form-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:14px;}
+  .form-grid label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); font-weight:600;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th,td{padding:9px 10px; text-align:left; border-bottom:1px solid var(--line);}
+  th{color:var(--muted); font-weight:600; font-size:12px; background:#fafbfc;}
+  tr.urgent{background:#fef2f2;} tr.urgent td:first-child{border-left:3px solid var(--red);}
+  .week-table th,.week-table td{text-align:center;} .week-table td.qty{font-weight:600;}
+  .empty{color:var(--muted); text-align:center; padding:30px 0;}
+  .progress-label{display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px;}
+  .progress-label .k{font-weight:600;}
+  .mini-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:8px; font-size:12px;}
+  .mini-grid .day{background:#fafbfc; border:1px solid var(--line); border-radius:8px; padding:8px;}
+  .mini-grid .day .d{font-weight:700; color:var(--muted); margin-bottom:4px;}
+  .mini-grid .day ul{list-style:none;} .mini-grid .day li{font-size:11px; padding:2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .pill{display:inline-block; background:var(--primary); color:#fff; border-radius:99px; font-size:11px; padding:0 8px; margin-left:6px;}
+  .rule-line{display:flex; align-items:center; gap:10px; padding:8px 0; font-size:13px;}
+  .rule-ico{width:26px; height:26px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px; flex:none;}
+  .barrel-card{border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center;}
+  .barrel-card .name{font-weight:700; font-size:14px;}
+  .barrel-card.busy{background:#f0fdfa; border-color:#99f6e4;}
+  .barrel-card.free{background:#fafafa; color:var(--muted);}
+  /* 甘特图 */
+  .gantt-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:10px;}
+  .gantt{position:relative; min-width:900px;}
+  .g-day{position:absolute; top:0; bottom:0; border-right:1px solid #f1f5f9;}
+  .g-day.weekend{background:#fafbfc;}
+  .g-day.today{border-right:1px solid var(--red);}
+  .g-row{position:absolute; left:0; right:0; border-bottom:1px solid #f1f5f9;}
+  .g-bar{position:absolute; border-radius:6px; color:#fff; font-size:11px; padding:4px 6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:default; box-shadow:0 1px 2px rgba(0,0,0,.2);}
+  .g-bar.locked{border:2px dashed #1f2937;}
+  .g-label{position:absolute; right:100%; top:0; width:72px; text-align:right; padding-right:10px; font-size:12px; color:var(--muted);}
+  @media(max-width:760px){.mini-grid{grid-template-columns:repeat(4,1fr);}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>腌鱼工厂 · 排产管理原型</h1>
+    <div class="sub">月计划 → 每日进货 / 腌制任务 → 腌料桶排程（非抢占 + 优先级重排）→ 自动扣减</div>
+  </div>
+  <div class="month-box">
+    <span style="font-size:12px;opacity:.9;">计划月份</span>
+    <input type="month" id="monthPicker" onchange="setMonth(this.value)">
+  </div>
+</header>
+
+<nav id="tabs">
+  <button class="active" data-tab="dashboard" onclick="switchTab('dashboard')">工作台</button>
+  <button data-tab="plan" onclick="switchTab('plan')">月计划</button>
+  <button data-tab="week" onclick="switchTab('week')">周计划</button>
+  <button data-tab="incoming" onclick="switchTab('incoming')">进货录入</button>
+  <button data-tab="tasks" onclick="switchTab('tasks')">腌制任务<span class="badge" id="urgentBadge"></span></button>
+  <button data-tab="schedule" onclick="switchTab('schedule')">排程调度</button>
+</nav>
+
+<main>
+  <!-- 工作台 -->
+  <section id="view-dashboard" class="active">
+    <div class="grid g3" style="margin-bottom:16px;">
+      <div class="card stat teal"><div class="lbl">本月整体完成率</div><div class="num" id="dashRate">0%</div>
+        <div class="bar"><span id="dashBar" style="width:0"></span></div></div>
+      <div class="card stat red"><div class="lbl">加急任务（未完成）</div><div class="num" id="dashUrgent">0</div>
+        <div class="lbl">红色 = 需要优先处理</div></div>
+      <div class="card stat amber"><div class="lbl">逾期任务（已过交货日）</div><div class="num" id="dashOverdue">0</div>
+        <div class="lbl">已过交货日还未完成</div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>各鱼种本月完成进度 <span class="hint">目标 / 已完成 / 剩余</span></h3>
+        <div id="dashFishProgress"></div>
+      </div>
+      <div class="card">
+        <h3>本周排期概览 <span class="hint">按任务日期</span></h3>
+        <div id="dashWeek" class="mini-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 月计划 -->
+  <section id="view-plan">
+    <div class="card">
+      <h3>月计划目标 <span class="hint">腌制任务「完成」后自动扣减</span></h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">先设本月各鱼种的目标腌制量（kg）。下方进度条会随任务完成自动更新。</p>
+      <div class="form-grid">
+        <label>鱼种<select id="planFish"><option value="">选择鱼种…</option></select></label>
+        <label>目标量（kg）<input type="number" id="planQty" min="0" step="50" placeholder="如 10000"></label>
+        <label style="justify-content:flex-end;"><span>&nbsp;</span><button class="btn primary" onclick="addPlanTarget()">添加 / 更新目标</button></label>
+      </div>
+      <div id="planList"></div>
+    </div>
+  </section>
+
+  <!-- 周计划 -->
+  <section id="view-week">
+    <div class="card">
+      <h3>周计划视图 <span class="hint" id="weekRange"></span></h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">按任务的工作日期汇总：每天各鱼种腌多少。加急任务标红。</p>
+      <div id="weekTableWrap"></div>
+    </div>
+  </section>
+
+  <!-- 进货录入 -->
+  <section id="view-incoming">
+    <div class="card" style="margin-bottom:16px;">
+      <h3>每日进货录入 <span class="hint">实际到货，到多少记多少</span></h3>
+      <div class="form-grid">
+        <label>到货日期<input type="date" id="incDate"></label>
+        <label>鱼种<select id="incFish"></select></label>
+        <label>数量（kg）<input type="number" id="incQty" min="0" step="50"></label>
+        <label>供应商<input type="text" id="incSupplier" placeholder="如 老王鱼行"></label>
+        <label style="justify-content:flex-end;"><span>&nbsp;</span><button class="btn primary" onclick="addIncoming()">记一笔</button></label>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h3>进货流水</h3><div id="incomingList"></div></div>
+      <div class="card"><h3>可用原料估算 <span class="hint">到货累计 − 已安排</span></h3><div id="availableList"></div></div>
+    </div>
+  </section>
+
+  <!-- 腌制任务 -->
+  <section id="view-tasks">
+    <div class="card" style="margin-bottom:16px;">
+      <h3>新建腌制任务</h3>
+      <div class="form-grid">
+        <label>鱼种<select id="taskFish"></select></label>
+        <label>数量（kg）<input type="number" id="taskQty" min="0" step="50"></label>
+        <label>最早可腌<input type="date" id="taskDate"></label>
+        <label>交货日期<input type="date" id="taskDue"></label>
+        <label>腌制天数<input type="number" id="taskDays" min="1" max="30" value="2"></label>
+        <label>优先级<select id="taskPriority"><option>普通</option><option>加急</option></select></label>
+        <label>订单号<input type="text" id="taskOrderNo" placeholder="选填"></label>
+        <label style="justify-content:flex-end;"><span>&nbsp;</span><button class="btn primary" onclick="addTask()">创建任务</button></label>
+      </div>
+      <p style="font-size:12px;color:var(--muted);">流程（7 道工序）：领料验收 → 切块与抽称 → 称配腌制液 → 拌料与分桶 → 腌制计时记录 → 内袋分装与封口 → 装箱与成品登记。其中「腌制」占用腌料桶。</p>
+    </div>
+    <div class="card">
+      <h3>任务列表 <span class="hint">点「完成」才会扣减月计划</span></h3>
+      <div id="taskList"></div>
+    </div>
+  </section>
+
+  <!-- 排程调度 -->
+  <section id="view-schedule">
+    <div class="card" style="margin-bottom:16px;">
+      <h3>排程规则 <span class="hint">非抢占 + 优先级重排</span></h3>
+      <div class="rule-line"><span class="rule-ico" style="background:#fee2e2;color:#b91c1c;">🔒</span><span><b>非抢占</b>：已「进行中」的任务锁死在原桶、绝不打断（鱼腌到一半不能停）。</span></div>
+      <div class="rule-line"><span class="rule-ico" style="background:#dcfce7;color:#15803d;">↑</span><span><b>优先级</b>：「加急」任务先占桶，普通任务往后挪；同优先级按交货日早晚排。</span></div>
+      <div class="rule-line"><span class="rule-ico" style="background:#e0f2fe;color:#0369a1;">⏱</span><span><b>资源约束</b>：每个腌料桶容量 500kg，量大的任务自动拆到多个桶；桶被占用满腌制天数才释放。</span></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h3>腌料桶状态 <span class="hint">6 个桶 × 500kg</span></h3>
+      <div id="barrelStatus" class="grid g6"></div>
+    </div>
+
+    <div class="card">
+      <h3>排程甘特图（未来 14 天）
+        <button class="btn primary" onclick="reSchedule()">重新排程</button>
+      </h3>
+      <div id="scheduleSummary" style="margin-bottom:12px;"></div>
+      <div id="impactPanel" style="margin-bottom:12px;"></div>
+      <div id="gantt" class="gantt-wrap"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const KEY = 'pickle-aps-state-v2';
+const STEPS = ['领料验收','切块与抽称','称配腌制液','拌料与分桶','腌制计时记录','内袋分装与封口','装箱与成品登记'];
+const FISH = [
+  {name:'草鱼', color:'#16a34a'},{name:'鲫鱼', color:'#0284c7'},{name:'鲢鱼', color:'#7c3aed'},
+  {name:'鳙鱼', color:'#db2777'},{name:'鲤鱼', color:'#ea580c'},{name:'鲈鱼', color:'#0d9488'},
+  {name:'黑鱼', color:'#475569'},{name:'罗非鱼', color:'#65a30d'},{name:'青鱼', color:'#0891b2'},
+  {name:'巴沙鱼', color:'#a21caf'},
+];
+const WD_CN=['周一','周二','周三','周四','周五','周六','周日'];
+const DAY = 86400000;
+
+function toDate(s){ return new Date(s+'T00:00:00'); }
+function today(){ const d=new Date(); return fmt(d); }
+function fmt(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMonth(){ return today().slice(0,7); }
+function addDays(s,n){ const d=toDate(s); d.setDate(d.getDate()+n); return fmt(d); }
+function diffDays(a,b){ return Math.round((toDate(a)-toDate(b))/DAY); }
+function weekDays(){ const d=new Date(); const dow=(d.getDay()+6)%7; const mon=new Date(d); mon.setDate(d.getDate()-dow);
+  return [0,1,2,3,4,5,6].map(i=>addDays(fmt(mon),i)); }
+
+function defaultState(){
+  const m = curMonth(); const t0 = today();
+  const t = n => addDays(t0, n);
+  return {
+    month: m,
+    plans: { [m]: { '草鱼':12000,'鲫鱼':8000,'鲢鱼':6000,'鲤鱼':4000,'鲈鱼':3000 } },
+    barrels: ['1号桶','2号桶','3号桶','4号桶','5号桶','6号桶'].map(n=>({name:n, capacity:500})),
+    incoming: [
+      {date:t(-3), fish:'草鱼', qty:2000, supplier:'老王鱼行'},
+      {date:t(-2), fish:'鲫鱼', qty:1500, supplier:'老王鱼行'},
+      {date:t(-1), fish:'草鱼', qty:2500, supplier:'城南水产'},
+      {date:t(-1), fish:'鲢鱼', qty:1800, supplier:'城南水产'},
+    ],
+    tasks: [
+      {id:1, fish:'草鱼', qty:2000, date:t(-3), due:t(-1), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1001'},
+      {id:2, fish:'鲫鱼', qty:1200, date:t(-2), due:t(0), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1002'},
+      {id:3, fish:'草鱼', qty:800,  date:t(0), due:t(1), pickleDays:2, priority:'加急', status:'进行中', orderNo:'B-2001',
+        schedule:{barrels:['1号桶','2号桶'], startDate:t(0), endDate:t(2)}},
+      {id:4, fish:'鲢鱼', qty:1500, date:t(0), due:t(4), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3001'},
+      {id:5, fish:'鲤鱼', qty:900,  date:t(0), due:t(2), pickleDays:2, priority:'加急', status:'待排', orderNo:'B-2002'},
+      {id:6, fish:'鲫鱼', qty:500,  date:t(0), due:t(2), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3002'},
+    ],
+    seq: 7,
+  };
+}
+function load(){ try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.plans&&s.barrels) return s; }catch(e){} return defaultState(); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+let S = load();
+if(!S.seq) S.seq = Math.max(0,...S.tasks.map(t=>t.id))+1;
+
+function fishColor(name){ const f=FISH.find(x=>x.name===name); return f?f.color:'#94a3b8'; }
+function plan(fish){ const p=S.plans[S.month]||{}; return p[fish]||0; }
+function setPlan(fish,qty){ if(!S.plans[S.month]) S.plans[S.month]={}; S.plans[S.month][fish]=qty; }
+function completedQty(fish){ return S.tasks.filter(t=>t.fish===fish && t.date.slice(0,7)===S.month && t.status==='已完成').reduce((a,t)=>a+Number(t.qty),0); }
+function remaining(fish){ return Math.max(0, plan(fish)-completedQty(fish)); }
+function rate(fish){ const p=plan(fish); return p>0 ? Math.min(100, completedQty(fish)/p*100) : 0; }
+function incomingQty(fish){ return S.incoming.filter(i=>i.fish===fish).reduce((a,i)=>a+Number(i.qty),0); }
+function materialUsed(fish){ return S.tasks.filter(t=>t.fish===fish).reduce((a,t)=>a+Number(t.qty),0); }
+function availableQty(fish){ return incomingQty(fish) - materialUsed(fish); }
+function shortfall(fish){ return materialUsed(fish) - incomingQty(fish); }
+function isOverdue(t){ return t.status!=='已完成' && t.due && t.due < today(); }
+function urgentCount(){ return S.tasks.filter(t=>t.priority==='加急' && t.status!=='已完成').length; }
+function overdueCount(){ return S.tasks.filter(isOverdue).length; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fishOptions(selId,val){ const sel=document.getElementById(selId); if(!sel) return;
+  sel.innerHTML='<option value="">选择鱼种…</option>'+FISH.map(f=>`<option value="${f.name}" ${f.name===val?'selected':''}>${f.name}</option>`).join(''); }
+function fillAllOptions(){ fishOptions('planFish'); fishOptions('incFish'); fishOptions('taskFish'); }
+
+/* ===== 工作台 ===== */
+function renderDashboard(){
+  const month=S.month, tasks=S.tasks.filter(t=>t.date.slice(0,7)===month);
+  const doneQty=tasks.filter(t=>t.status==='已完成').reduce((a,t)=>a+Number(t.qty),0);
+  const planTotal=Object.values(S.plans[month]||{}).reduce((a,b)=>a+Number(b),0);
+  const ratePct=planTotal>0?Math.round(doneQty/planTotal*100):0;
+  document.getElementById('dashRate').textContent=ratePct+'%';
+  document.getElementById('dashBar').style.width=ratePct+'%';
+  document.getElementById('dashUrgent').textContent=urgentCount();
+  document.getElementById('dashOverdue').textContent=overdueCount();
+  const fp=document.getElementById('dashFishProgress');
+  const fishes=Object.keys(S.plans[month]||{});
+  if(!fishes.length){ fp.innerHTML='<div class="empty">本月还没设目标，去「月计划」页添加</div>'; }
+  else fp.innerHTML=fishes.map(f=>{
+    const p=plan(f),c=completedQty(f),r=remaining(f),rt=rate(f);
+    return `<div style="margin-bottom:14px;">
+      <div class="progress-label"><span class="k"><span class="dot" style="background:${fishColor(f)}"></span> ${esc(f)}</span><span>${c} / ${p} kg · 剩 ${r} kg</span></div>
+      <div class="bar"><span style="width:${rt}%;background:${fishColor(f)}"></span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;">完成率 ${Math.round(rt)}%</div></div>`;}).join('');
+  const days=weekDays();
+  document.getElementById('dashWeek').innerHTML=days.map((d,i)=>{
+    const list=S.tasks.filter(t=>t.date===d && t.status!=='已完成');
+    return `<div class="day"><div class="d">${WD_CN[i]} ${d.slice(5)}</div>${list.length?'<ul>'+list.map(t=>`<li style="color:${t.priority==='加急'?'var(--red)':'var(--text)'}">${esc(t.fish)} ${t.qty}kg</li>`).join('')+'</ul>':'<div style="color:#cbd5e1;font-size:11px;">—</div>'}</div>`;}).join('');
+}
+
+/* ===== 月计划 ===== */
+function renderPlan(){
+  const fishes=Object.keys(S.plans[S.month]||{}), el=document.getElementById('planList');
+  if(!fishes.length){ el.innerHTML='<div class="empty">本月还没有目标，用上方表单添加</div>'; return; }
+  el.innerHTML=`<table><thead><tr><th>鱼种</th><th>目标(kg)</th><th>已完成(kg)</th><th>剩余(kg)</th><th>进度</th><th></th></tr></thead><tbody>${fishes.map(f=>{
+    const p=plan(f),c=completedQty(f),r=remaining(f),rt=rate(f);
+    return `<tr><td><span class="dot" style="background:${fishColor(f)}"></span> ${esc(f)}</td><td>${p}</td><td>${c}</td><td style="${r===0?'color:var(--green);font-weight:700':''}">${r}</td>
+    <td style="min-width:140px;"><div class="bar"><span style="width:${rt}%;background:${fishColor(f)}"></span></div></td>
+    <td><button class="btn ghost sm" onclick="removePlanTarget('${f}')">删除</button></td></tr>`;}).join('')}</tbody></table>`;
+}
+function addPlanTarget(){
+  const f=document.getElementById('planFish').value, q=Number(document.getElementById('planQty').value);
+  if(!f){ alert('请选择鱼种'); return; } if(!q||q<=0){ alert('请填写大于 0 的目标量'); return; }
+  setPlan(f,q); save(); renderPlan(); renderDashboard(); document.getElementById('planQty').value='';
+}
+function removePlanTarget(f){ delete (S.plans[S.month]||{})[f]; save(); renderPlan(); renderDashboard(); }
+
+/* ===== 周计划 ===== */
+function renderWeek(){
+  const days=weekDays(); document.getElementById('weekRange').textContent=days[0]+' ~ '+days[6];
+  const fishes=Object.keys(S.plans[S.month]||{}), wrap=document.getElementById('weekTableWrap');
+  if(!fishes.length){ wrap.innerHTML='<div class="empty">本月没有目标</div>'; return; }
+  wrap.innerHTML=`<table class="week-table"><thead><tr><th>鱼种</th>${days.map((d,i)=>`<th>${WD_CN[i]}<br><span style="font-weight:400;color:#cbd5e1;">${d.slice(5)}</span></th>`).join('')}</tr></thead><tbody>${fishes.map(f=>{
+    const cells=days.map(d=>{ const ts=S.tasks.filter(t=>t.fish===f&&t.date===d);
+      if(!ts.length) return '<td class="qty" style="color:#e2e8f0;">—</td>';
+      const q=ts.reduce((a,t)=>a+Number(t.qty),0), urg=ts.some(t=>t.priority==='加急');
+      return `<td class="qty" style="color:${urg?'var(--red)':'var(--text)'}">${q}${urg?'<span class="pill">急</span>':''}</td>`;}).join('');
+    return `<tr><td><span class="dot" style="background:${fishColor(f)}"></span> ${esc(f)}</td>${cells}</tr>`;}).join('')}</tbody></table>`;
+}
+
+/* ===== 进货 ===== */
+function renderIncoming(){
+  const el=document.getElementById('incomingList'), list=[...S.incoming].sort((a,b)=>a.date<b.date?1:-1);
+  el.innerHTML=list.length?`<table><thead><tr><th>日期</th><th>鱼种</th><th>数量(kg)</th><th>供应商</th></tr></thead><tbody>${list.map(i=>`<tr><td>${i.date}</td><td><span class="dot" style="background:${fishColor(i.fish)}"></span> ${esc(i.fish)}</td><td>${i.qty}</td><td>${esc(i.supplier||'-')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">还没有进货记录</div>';
+  const av=document.getElementById('availableList');
+  const fishes=[...new Set([...FISH.map(f=>f.name),...S.incoming.map(i=>i.fish)])].filter(f=>incomingQty(f)>0||S.tasks.some(t=>t.fish===f));
+  if(!fishes.length){ av.innerHTML='<div class="empty">暂无数据</div>'; return; }
+  av.innerHTML=fishes.map(f=>{
+    const inc=incomingQty(f), used=materialUsed(f), avail=availableQty(f), sh=shortfall(f);
+    const tag = sh>0 ? `<span class="tag red">缺 ${sh} kg</span>` : `<span class="tag green">可用 ${avail} kg</span>`;
+    return `<div class="row"><span class="dot" style="background:${fishColor(f)}"></span><span style="flex:1;font-weight:600;">${esc(f)}</span>
+      <span style="font-size:12px;color:var(--muted);">到货 ${inc} · 已用 ${used}</span>${tag}</div>`;}).join('');
+}
+function addIncoming(){
+  const date=document.getElementById('incDate').value||today(), fish=document.getElementById('incFish').value,
+    qty=Number(document.getElementById('incQty').value), supplier=document.getElementById('incSupplier').value.trim();
+  if(!fish){ alert('请选择鱼种'); return; } if(!qty||qty<=0){ alert('请填写大于 0 的数量'); return; }
+  S.incoming.push({date,fish,qty,supplier}); save(); renderIncoming();
+  document.getElementById('incQty').value=''; document.getElementById('incSupplier').value='';
+}
+
+/* ===== 任务 ===== */
+function renderTasks(){
+  document.getElementById('urgentBadge').textContent=urgentCount()||'';
+  const el=document.getElementById('taskList'), list=[...S.tasks].sort((a,b)=>(a.priority==='加急'?-1:1)-(b.priority==='加急'?-1:1)||a.date.localeCompare(b.date));
+  if(!list.length){ el.innerHTML='<div class="empty">还没有任务，用上方表单创建</div>'; return; }
+  el.innerHTML=`<table><thead><tr><th>鱼种</th><th>数量</th><th>最早可腌</th><th>交货</th><th>腌制天数</th><th>优先级</th><th>状态</th><th>订单号</th><th>操作</th></tr></thead><tbody>${list.map(t=>{
+    const od=isOverdue(t), statusTag=od?'延期':t.status, tagCls=t.status==='已完成'?'green':od?'amber':t.status==='进行中'?'blue':'gray';
+    let ops='';
+    if(t.status==='待排') ops=`<button class="btn ghost sm" onclick="setTaskStatus(${t.id},'进行中')">开始</button> `;
+    if(t.status==='进行中') ops=`<button class="btn primary sm" onclick="setTaskStatus(${t.id},'已完成')">完成</button> `;
+    if(t.status==='已完成') ops=`<span style="color:var(--muted);font-size:12px;">已扣减月计划</span>`;
+    ops+=`<button class="btn danger sm" onclick="deleteTask(${t.id})">删</button>`;
+    return `<tr class="${t.priority==='加急'&&t.status!=='已完成'?'urgent':''}">
+      <td><span class="dot" style="background:${fishColor(t.fish)}"></span> ${esc(t.fish)}</td><td>${t.qty} kg</td><td>${t.date}</td><td>${t.due||'-'}</td><td>${t.pickleDays||2}天</td>
+      <td>${t.priority==='加急'?'<span class="tag red">加急</span>':'<span class="tag gray">普通</span>'}</td>
+      <td><span class="tag ${tagCls}">${statusTag}</span>${shortfall(t.fish)>0?' <span class="tag red">原料不足</span>':''}</td><td>${esc(t.orderNo||'-')}</td><td>${ops}</td></tr>`;}).join('')}</tbody></table>`;
+}
+function addTask(){
+  const fish=document.getElementById('taskFish').value, qty=Number(document.getElementById('taskQty').value),
+    date=document.getElementById('taskDate').value||today(), due=document.getElementById('taskDue').value,
+    days=Number(document.getElementById('taskDays').value)||2, priority=document.getElementById('taskPriority').value,
+    orderNo=document.getElementById('taskOrderNo').value.trim();
+  if(!fish){ alert('请选择鱼种'); return; } if(!qty||qty<=0){ alert('请填写大于 0 的数量'); return; }
+  S.tasks.push({id:S.seq++, fish, qty, date, due, pickleDays:days, priority, status:'待排', orderNo});
+  save(); refreshAll(); document.getElementById('taskQty').value=''; document.getElementById('taskOrderNo').value='';
+}
+function setTaskStatus(id,status){
+  const t=S.tasks.find(x=>x.id===id); if(!t) return;
+  t.status=status; if(status==='已完成') t.schedule=null;
+  save(); refreshAll();
+}
+function deleteTask(id){ if(!confirm('删除这条任务？已完成任务删除会回补月计划。')) return;
+  S.tasks=S.tasks.filter(x=>x.id!==id); save(); refreshAll(); }
+
+/* ===== 排程调度 ===== */
+function runSchedule(){
+  const before={}; (S.lastSchedule?.placements||[]).forEach(p=>{ if(p.startIdx>=0) before[p.task.id]=p.startIdx; });
+  const horizon=14, t0=today(), days=Array.from({length:horizon},(_,i)=>addDays(t0,i));
+  const occ={}; S.barrels.forEach(b=>occ[b.name]=new Set());
+  const placements=[];
+  // 1) 锁死进行中任务
+  S.tasks.filter(t=>t.status==='进行中').forEach(t=>{
+    const sch=t.schedule||{barrels:[],startDate:t0,endDate:t0};
+    const sIdx=Math.max(0,diffDays(sch.startDate,t0)), eIdx=diffDays(sch.endDate,t0);
+    for(let k=sIdx;k<eIdx&&k<horizon;k++) (sch.barrels||[]).forEach(bn=>{ if(occ[bn]) occ[bn].add(k); });
+    placements.push({task:t, barrels:sch.barrels||[], startIdx:sIdx, endIdx:eIdx, locked:true, delayed:false});
+  });
+  // 2) 待排：加急优先，再按交货日
+  const pending=S.tasks.filter(t=>t.status==='待排').slice().sort((a,b)=>
+    (a.priority==='加急'?-1:1)-(b.priority==='加急'?-1:1) || (a.due||'9999').localeCompare(b.due||'9999') || (b.qty-a.qty));
+  pending.forEach(t=>{
+    const dur=Math.max(1,t.pickleDays||2), cap=S.barrels[0]?.capacity||500, needed=Math.max(1,Math.ceil(t.qty/cap));
+    const earliest=Math.max(0,diffDays(t.date||t0,t0));
+    let found=null;
+    for(let d=earliest; d+dur<=horizon && !found; d++){
+      const free=S.barrels.filter(b=>{ for(let k=d;k<d+dur;k++){ if(occ[b.name].has(k)) return false;} return true; });
+      if(free.length>=needed) found={startIdx:d, barrels:free.slice(0,needed).map(b=>b.name)};
+    }
+    if(found){
+      for(let k=found.startIdx;k<found.startIdx+dur;k++) found.barrels.forEach(bn=>occ[bn].add(k));
+      const startDate=addDays(t0,found.startIdx), endDate=addDays(t0,found.startIdx+dur);
+      t.schedule={barrels:found.barrels,startDate,endDate};
+      placements.push({task:t, barrels:found.barrels, startIdx:found.startIdx, endIdx:found.startIdx+dur, locked:false,
+        delayed: !!t.due && endDate>t.due});
+    } else {
+      placements.push({task:t, barrels:[], startIdx:-1, endIdx:-1, locked:false, delayed:true, unplaceable:true});
+    }
+  });
+  const impacts=[];
+  placements.forEach(p=>{
+    if(p.startIdx<0) return;
+    const prev=before[p.task.id];
+    if(prev===undefined){ impacts.push({task:p.task, kind:'新增'}); }
+    else if(p.startIdx>prev){ impacts.push({task:p.task, kind:'后移', delta:p.startIdx-prev}); }
+    else if(p.startIdx<prev){ impacts.push({task:p.task, kind:'提前', delta:prev-p.startIdx}); }
+  });
+  S.impact={hasPrev:Object.keys(before).length>0, impacts};
+  S.lastSchedule={days, placements};
+  save();
+  return S.lastSchedule;
+}
+function renderSchedule(){
+  const sch=S.lastSchedule||runSchedule();
+  const days=sch.days, placements=sch.placements;
+  // 桶状态
+  const bs=document.getElementById('barrelStatus');
+  const occupiedToday={}; placements.forEach(p=>{ if(p.startIdx<=0&&p.endIdx>0) p.barrels.forEach(bn=>occupiedToday[bn]=p); });
+  bs.innerHTML=S.barrels.map(b=>{
+    const occ=occupiedToday[b.name];
+    return occ ? `<div class="barrel-card busy"><div class="name">${b.name}</div><div style="font-size:11px;color:var(--primary);font-weight:600;">腌制中 · ${esc(occ.task.fish)} ${occ.task.qty}kg</div><div style="font-size:11px;color:var(--muted);">还剩 ${occ.endIdx} 天出桶</div></div>`
+               : `<div class="barrel-card free"><div class="name">${b.name}</div><div style="font-size:11px;">空闲</div><div style="font-size:11px;color:var(--muted);">${b.capacity}kg</div></div>`;
+  }).join('');
+  // 摘要
+  const urgent=S.tasks.filter(t=>t.priority==='加急'&&t.status!=='已完成').length;
+  const delayed=placements.filter(p=>p.delayed);
+  const shortCount=S.tasks.filter(t=>t.status!=='已完成'&&shortfall(t.fish)>0).length;
+  const summ=document.getElementById('scheduleSummary');
+  summ.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;">
+    <span class="tag red">加急任务 ${urgent} 个（优先排入）</span>
+    <span class="tag amber">${delayed.length? '将延期 '+delayed.length+' 个':'无延期'}</span>
+    ${shortCount?`<span class="tag red">原料不足 ${shortCount} 个任务</span>`:''}
+    <span style="color:var(--muted);">🔒=进行中锁死　红框=加急</span></div>`;
+  // 甘特图
+  const dayW=68, rowH=44, labelW=76, topH=30;
+  const g=document.getElementById('gantt');
+  let html=`<div class="gantt" style="width:${labelW+days.length*dayW}px;height:${topH+S.barrels.length*rowH}px;">`;
+  // 日期头
+  days.forEach((d,i)=>{ const dow=new Date(d+'T00:00:00').getDay(); const wk=dow===0||dow===6;
+    html+=`<div class="g-day ${wk?'weekend':''} ${d===today()?'today':''}" style="left:${labelW+i*dayW}px;width:${dayW}px;height:${topH}px;line-height:${topH}px;font-size:11px;color:${d===today()?'var(--red)':'var(--muted)'};text-align:center;">${(i+1)+'日 · '+d.slice(5)}</div>`;
+    html+=`<div class="g-day ${wk?'weekend':''}" style="left:${labelW+i*dayW}px;top:${topH}px;bottom:0;width:${dayW}px;"></div>`; });
+  // 桶行
+  S.barrels.forEach((b,bi)=>{
+    const top=topH+bi*rowH;
+    html+=`<div class="g-row" style="top:${top}px;height:${rowH}px;"></div>
+      <div class="g-label" style="top:${top}px;height:${rowH}px;line-height:${rowH}px;left:${labelW}px;">${b.name}</div>`;
+  });
+  // 任务条
+  placements.forEach(p=>{
+    if(p.startIdx<0) return;
+    const color=fishColor(p.task.fish);
+    p.barrels.forEach(bn=>{
+      const bi=S.barrels.findIndex(b=>b.name===bn); if(bi<0) return;
+      const top=topH+bi*rowH+6, left=labelW+p.startIdx*dayW+3, w=(p.endIdx-p.startIdx)*dayW-6;
+      html+=`<div class="g-bar ${p.locked?'locked':''}" title="${esc(p.task.fish)} ${p.task.qty}kg · ${p.task.priority}${p.locked?' · 进行中':''}${p.delayed?' · 将延期':''}"
+        style="left:${left}px;top:${top}px;width:${w}px;height:${rowH-12}px;background:${p.task.priority==='加急'?'var(--red)':color};${p.delayed?'opacity:.55;':''}">${esc(p.task.fish)} ${p.task.qty}${p.locked?' 🔒':''}${p.task.priority==='加急'?' 急':''}</div>`;
+    });
+  });
+  // 无法排入的
+  const unpl=placements.filter(p=>p.unplaceable);
+  if(unpl.length) html+=`</div><div style="margin-top:10px;" class="tag amber">无法排入（14 天内桶不够）：${unpl.map(p=>esc(p.task.fish)+p.task.qty+'kg').join('、')}</div>`;
+  else html+='</div>';
+  g.innerHTML=html;
+  renderImpact();
+}
+function renderImpact(){
+  const el=document.getElementById('impactPanel'); if(!el) return;
+  if(!S.impact || !S.impact.hasPrev){ el.innerHTML=''; return; }
+  const items=S.impact.impacts;
+  if(!items.length){ el.innerHTML='<div style="font-size:13px;color:var(--muted);">本次排程无变化。</div>'; return; }
+  el.innerHTML=`<div style="font-size:13px;"><b>本次排程影响：</b><span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">${items.map(i=>{
+    const c=i.kind==='新增'?'blue':i.kind==='后移'?'amber':'green';
+    const txt=(i.kind==='后移'||i.kind==='提前')? `${i.kind} ${i.delta} 天 · ${esc(i.task.fish)} ${i.task.qty}kg` : `新增 · ${esc(i.task.fish)} ${i.task.qty}kg`;
+    return `<span class="tag ${c}">${txt}</span>`;}).join('')}</span></div>`;
+}
+function reSchedule(){ runSchedule(); renderSchedule(); }
+
+/* ===== 切换 & 初始化 ===== */
+function switchTab(name){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+}
+function setMonth(m){ if(!m) return; S.month=m; save(); renderAll(); }
+function refreshAll(){ renderDashboard(); renderPlan(); renderWeek(); renderIncoming(); renderTasks(); runSchedule(); renderSchedule(); }
+function renderAll(){ fillAllOptions(); document.getElementById('monthPicker').value=S.month;
+  document.getElementById('incDate').value=today(); document.getElementById('taskDate').value=today();
+  refreshAll(); }
+
+renderAll();
+</script>
+</body>
+</html>
