@@ -35,7 +35,8 @@
   .g2{grid-template-columns:repeat(2,1fr);}
   .g4{grid-template-columns:repeat(4,1fr);}
   .g6{grid-template-columns:repeat(6,1fr);}
-  @media(max-width:760px){.g3,.g2,.g4,.g6{grid-template-columns:1fr 1fr;}}
+  .g7{grid-template-columns:repeat(7,1fr);}
+  @media(max-width:760px){.g3,.g2,.g4,.g6,.g7{grid-template-columns:1fr 1fr;}}
   .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow);}
   .card h3{font-size:15px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;}
   .card h3 .hint{font-size:12px; color:var(--muted); font-weight:400;}
@@ -103,9 +104,12 @@
     <h1>腌鱼工厂 · 排产管理原型</h1>
     <div class="sub">月计划 → 每日进货 / 腌制任务 → 腌料桶排程（非抢占 + 优先级重排）→ 自动扣减</div>
   </div>
-  <div class="month-box">
-    <span style="font-size:12px;opacity:.9;">计划月份</span>
-    <input type="month" id="monthPicker" onchange="setMonth(this.value)">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <button class="btn ghost" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.3);" onclick="loadDemo()">载入演示数据</button>
+    <div class="month-box">
+      <span style="font-size:12px;opacity:.9;">计划月份</span>
+      <input type="month" id="monthPicker" onchange="setMonth(this.value)">
+    </div>
   </div>
 </header>
 
@@ -149,14 +153,18 @@
 
   <!-- 月计划 -->
   <section id="view-plan">
-    <div class="card">
+    <div class="card" style="margin-bottom:16px;">
       <h3>月计划目标 <span class="hint">腌制任务「完成」后自动扣减</span></h3>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">先设本月各鱼种的目标腌制量（kg）。下方进度条会随任务完成自动更新。</p>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">先设本月各鱼种的目标腌制量（kg）。进度条随任务「完成」自动更新，完成才扣减。</p>
       <div class="form-grid">
         <label>鱼种<select id="planFish"><option value="">选择鱼种…</option></select></label>
         <label>目标量（kg）<input type="number" id="planQty" min="0" step="50" placeholder="如 10000"></label>
         <label style="justify-content:flex-end;"><span>&nbsp;</span><button class="btn primary" onclick="addPlanTarget()">添加 / 更新目标</button></label>
       </div>
+    </div>
+    <div class="grid g3" id="planSummary" style="margin-bottom:16px;"></div>
+    <div class="card">
+      <h3>各鱼种达成情况 <span class="hint">目标 / 已完成 / 剩余 / 状态</span></h3>
       <div id="planList"></div>
     </div>
   </section>
@@ -165,7 +173,7 @@
   <section id="view-week">
     <div class="card">
       <h3>周计划视图 <span class="hint" id="weekRange"></span></h3>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">按任务的工作日期汇总：每天各鱼种腌多少。加急任务标红。</p>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">本周每天腌什么鱼、多少量；加急任务标红、今天高亮。</p>
       <div id="weekTableWrap"></div>
     </div>
   </section>
@@ -287,26 +295,35 @@ function weekDays(){ const d=new Date(); const dow=(d.getDay()+6)%7; const mon=n
 function defaultState(){
   const m = curMonth(); const t0 = today();
   const t = n => addDays(t0, n);
+  const wk = weekDays();
   return {
     month: m,
-    plans: { [m]: { '草鱼':12000,'鲫鱼':8000,'鲢鱼':6000,'鲤鱼':4000,'鲈鱼':3000 } },
+    plans: { [m]: { '草鱼':12000,'鲫鱼':8000,'鲢鱼':6000,'鳙鱼':5000,'鲤鱼':6000,'鲈鱼':3000,'黑鱼':4000,'罗非鱼':5000,'青鱼':3000,'巴沙鱼':2000 } },
     barrels: ['1号桶','2号桶','3号桶','4号桶','5号桶','6号桶'].map(n=>({name:n, capacity:500})),
     incoming: [
-      {date:t(-3), fish:'草鱼', qty:2000, supplier:'老王鱼行'},
-      {date:t(-2), fish:'鲫鱼', qty:1500, supplier:'老王鱼行'},
-      {date:t(-1), fish:'草鱼', qty:2500, supplier:'城南水产'},
-      {date:t(-1), fish:'鲢鱼', qty:1800, supplier:'城南水产'},
+      {date:t(-5), fish:'草鱼', qty:3000, supplier:'老王鱼行'},
+      {date:t(-4), fish:'鲫鱼', qty:2000, supplier:'老王鱼行'},
+      {date:t(-3), fish:'鲢鱼', qty:1500, supplier:'城南水产'},
+      {date:t(-2), fish:'草鱼', qty:2500, supplier:'城南水产'},
+      {date:t(-1), fish:'鲤鱼', qty:1800, supplier:'东港水产'},
+      {date:t(-1), fish:'巴沙鱼', qty:2200, supplier:'东港水产'},
+      {date:t(0),  fish:'鳙鱼', qty:1000, supplier:'城南水产'},
     ],
     tasks: [
-      {id:1, fish:'草鱼', qty:2000, date:t(-3), due:t(-1), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1001'},
-      {id:2, fish:'鲫鱼', qty:1200, date:t(-2), due:t(0), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1002'},
-      {id:3, fish:'草鱼', qty:800,  date:t(0), due:t(1), pickleDays:2, priority:'加急', status:'进行中', orderNo:'B-2001',
+      {id:1, fish:'草鱼', qty:2000, date:t(-1), due:t(1), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1001'},
+      {id:2, fish:'鲫鱼', qty:1200, date:t(-1), due:t(1), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1002'},
+      {id:3, fish:'巴沙鱼', qty:2000, date:t(0), due:t(1), pickleDays:2, priority:'普通', status:'已完成', orderNo:'A-1003'},
+      {id:4, fish:'草鱼', qty:800,  date:t(0), due:t(2), pickleDays:2, priority:'加急', status:'进行中', orderNo:'B-2001',
         schedule:{barrels:['1号桶','2号桶'], startDate:t(0), endDate:t(2)}},
-      {id:4, fish:'鲢鱼', qty:1500, date:t(0), due:t(4), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3001'},
-      {id:5, fish:'鲤鱼', qty:900,  date:t(0), due:t(2), pickleDays:2, priority:'加急', status:'待排', orderNo:'B-2002'},
-      {id:6, fish:'鲫鱼', qty:500,  date:t(0), due:t(2), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3002'},
+      {id:5, fish:'鲢鱼', qty:1500, date:wk[0], due:addDays(wk[0],3), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3001'},
+      {id:6, fish:'鲤鱼', qty:900,  date:wk[1], due:addDays(wk[1],2), pickleDays:2, priority:'加急', status:'待排', orderNo:'B-2002'},
+      {id:7, fish:'鲫鱼', qty:500,  date:wk[2], due:addDays(wk[2],3), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3002'},
+      {id:8, fish:'鳙鱼', qty:1200, date:wk[3], due:addDays(wk[3],5), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3003'},
+      {id:9, fish:'鲈鱼', qty:800,  date:wk[4], due:addDays(wk[4],3), pickleDays:2, priority:'加急', status:'待排', orderNo:'B-2003'},
+      {id:10, fish:'黑鱼', qty:700,  date:wk[5], due:addDays(wk[5],4), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3004'},
+      {id:11, fish:'罗非鱼', qty:600, date:wk[6], due:addDays(wk[6],5), pickleDays:2, priority:'普通', status:'待排', orderNo:'C-3005'},
     ],
-    seq: 7,
+    seq: 12,
     washDays: 1,
     rules: {},
     currentRule: 'Priority',
@@ -372,12 +389,36 @@ function renderDashboard(){
 /* ===== 月计划 ===== */
 function renderPlan(){
   const fishes=Object.keys(S.plans[S.month]||{}), el=document.getElementById('planList');
+  // 汇总卡
+  const sum=document.getElementById('planSummary');
+  const totalTarget=fishes.reduce((a,f)=>a+plan(f),0);
+  const totalDone=fishes.reduce((a,f)=>a+completedQty(f),0);
+  const totalRemain=Math.max(0,totalTarget-totalDone);
+  const pct=totalTarget?Math.round(totalDone/totalTarget*100):0;
+  if(sum) sum.innerHTML=`
+    <div class="card stat teal"><div class="lbl">本月目标总量</div><div class="num">${totalTarget}</div><div class="lbl">kg · ${fishes.length} 个鱼种</div></div>
+    <div class="card stat green"><div class="lbl">已完成</div><div class="num">${totalDone}</div><div class="lbl">kg · 完成 ${pct}%</div></div>
+    <div class="card stat ${totalRemain?'amber':'green'}"><div class="lbl">剩余待腌</div><div class="num">${totalRemain}</div><div class="lbl">kg</div></div>`;
   if(!fishes.length){ el.innerHTML='<div class="empty">本月还没有目标，用上方表单添加</div>'; return; }
-  el.innerHTML=`<table><thead><tr><th>鱼种</th><th>目标(kg)</th><th>已完成(kg)</th><th>剩余(kg)</th><th>进度</th><th></th></tr></thead><tbody>${fishes.map(f=>{
+  el.innerHTML=fishes.map(f=>{
     const p=plan(f),c=completedQty(f),r=remaining(f),rt=rate(f);
-    return `<tr><td><span class="dot" style="background:${fishColor(f)}"></span> ${esc(f)}</td><td>${p}</td><td>${c}</td><td style="${r===0?'color:var(--green);font-weight:700':''}">${r}</td>
-    <td style="min-width:140px;"><div class="bar"><span style="width:${rt}%;background:${fishColor(f)}"></span></div></td>
-    <td><button class="btn ghost sm" onclick="removePlanTarget('${f}')">删除</button></td></tr>`;}).join('')}</tbody></table>`;
+    const act=S.tasks.filter(t=>t.fish===f&&t.status!=='已完成');
+    const hasUrg=act.some(t=>t.priority==='加急');
+    const done = p>0 && c>=p;
+    const status = done ? '<span class="tag green">已完成</span>'
+                 : act.length ? (hasUrg?'<span class="tag red">加急</span> <span class="tag blue">进行中</span>':'<span class="tag blue">进行中</span>')
+                 : '<span class="tag gray">未开始</span>';
+    return `<div style="padding:12px 0;border-bottom:1px solid var(--line);">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="dot" style="background:${fishColor(f)}"></span>
+        <span style="font-weight:700;min-width:60px;">${esc(f)}</span>
+        <span style="flex:1;font-size:12px;color:var(--muted);">目标 ${p} · 已完成 ${c} · 剩余 ${r} kg</span>
+        ${status}
+        <span style="font-size:12px;color:var(--muted);width:42px;text-align:right;">${Math.round(rt)}%</span>
+        <button class="btn ghost sm" onclick="removePlanTarget('${f}')">删</button>
+      </div>
+      <div class="bar" style="margin-top:8px;"><span style="width:${rt}%;background:${fishColor(f)}"></span></div>
+    </div>`;}).join('');
 }
 function addPlanTarget(){
   const f=document.getElementById('planFish').value, q=Number(document.getElementById('planQty').value);
@@ -389,14 +430,49 @@ function removePlanTarget(f){ delete (S.plans[S.month]||{})[f]; save(); renderPl
 /* ===== 周计划 ===== */
 function renderWeek(){
   const days=weekDays(); document.getElementById('weekRange').textContent=days[0]+' ~ '+days[6];
-  const fishes=Object.keys(S.plans[S.month]||{}), wrap=document.getElementById('weekTableWrap');
-  if(!fishes.length){ wrap.innerHTML='<div class="empty">本月没有目标</div>'; return; }
-  wrap.innerHTML=`<table class="week-table"><thead><tr><th>鱼种</th>${days.map((d,i)=>`<th>${WD_CN[i]}<br><span style="font-weight:400;color:#cbd5e1;">${d.slice(5)}</span></th>`).join('')}</tr></thead><tbody>${fishes.map(f=>{
-    const cells=days.map(d=>{ const ts=S.tasks.filter(t=>t.fish===f&&t.date===d);
-      if(!ts.length) return '<td class="qty" style="color:#e2e8f0;">—</td>';
-      const q=ts.reduce((a,t)=>a+Number(t.qty),0), urg=ts.some(t=>t.priority==='加急');
-      return `<td class="qty" style="color:${urg?'var(--red)':'var(--text)'}">${q}${urg?'<span class="pill">急</span>':''}</td>`;}).join('');
-    return `<tr><td><span class="dot" style="background:${fishColor(f)}"></span> ${esc(f)}</td>${cells}</tr>`;}).join('')}</tbody></table>`;
+  const wrap=document.getElementById('weekTableWrap');
+  const wtasks=S.tasks.filter(t=>days.includes(t.date));
+  const totalKg=wtasks.reduce((a,t)=>a+Number(t.qty),0);
+  const urgentN=wtasks.filter(t=>t.priority==='加急'&&t.status!=='已完成').length;
+  let html=`<div class="grid g3" style="margin-bottom:16px;">
+    <div class="card stat teal"><div class="lbl">本周安排任务</div><div class="num">${wtasks.length}</div><div class="lbl">个腌制任务</div></div>
+    <div class="card stat ${urgentN?'red':'green'}"><div class="lbl">加急任务</div><div class="num">${urgentN}</div><div class="lbl">需优先处理</div></div>
+    <div class="card stat amber"><div class="lbl">本周腌鱼总量</div><div class="num">${totalKg}</div><div class="lbl">kg</div></div>
+  </div>`;
+  html+=`<div class="grid g7">`;
+  days.forEach((d,i)=>{
+    const list=S.tasks.filter(t=>t.date===d);
+    const isToday=d===today();
+    const dayKg=list.reduce((a,t)=>a+Number(t.qty),0);
+    let cells='';
+    list.forEach(t=>{
+      const st=t.status==='已完成'?'green':t.status==='进行中'?'blue':'gray';
+      const urg=t.priority==='加急'&&t.status!=='已完成';
+      cells+=`<div style="background:${urg?'#fef2f2':'#f8fafc'};border:1px solid ${urg?'#fecaca':'var(--line)'};border-radius:8px;padding:6px 8px;margin-top:6px;">
+        <div style="display:flex;align-items:center;gap:6px;"><span class="dot" style="background:${fishColor(t.fish)}"></span><span style="font-weight:700;flex:1;">${esc(t.fish)}</span><span class="tag ${st}">${t.status}</span></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${t.qty}kg · 腌${t.pickleDays||2}天${t.due?' · 交'+t.due.slice(5):''}</div>
+        ${urg?'<div style="font-size:11px;color:var(--red);font-weight:700;">🔴 加急</div>':''}
+      </div>`;
+    });
+    html+=`<div class="card" style="padding:12px;${isToday?'border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);':''}">
+      <div style="font-weight:700;${isToday?'color:var(--primary);':''}">${WD_CN[i]} <span style="font-weight:400;color:var(--muted);font-size:12px;">${d.slice(5)}${isToday?' · 今天':''}</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">${list.length?dayKg+'kg · '+list.length+' 单':'无安排'}</div>
+      ${cells||'<div style="font-size:11px;color:#cbd5e1;margin-top:6px;">—</div>'}
+    </div>`;
+  });
+  html+=`</div>`;
+  const fishes=[...new Set(wtasks.map(t=>t.fish))];
+  if(fishes.length){
+    html+=`<div class="card" style="margin-top:16px;"><h3>本周各鱼种汇总</h3><table><thead><tr><th>鱼种</th><th>总腌量(kg)</th><th>任务数</th><th>加急</th></tr></thead><tbody>`;
+    fishes.forEach(f=>{
+      const fs=wtasks.filter(t=>t.fish===f);
+      const kg=fs.reduce((a,t)=>a+Number(t.qty),0);
+      const urg=fs.filter(t=>t.priority==='加急').length;
+      html+=`<tr><td><span class="dot" style="background:${fishColor(f)}"></span> ${esc(f)}</td><td>${kg}</td><td>${fs.length}</td><td>${urg?'<span class="tag red">'+urg+'</span>':'—'}</td></tr>`;
+    });
+    html+=`</tbody></table></div>`;
+  }
+  wrap.innerHTML=html;
 }
 
 /* ===== 进货 ===== */
@@ -662,6 +738,7 @@ function switchTab(name){
   document.getElementById('view-'+name).classList.add('active');
 }
 function setMonth(m){ if(!m) return; S.month=m; save(); renderAll(); }
+function loadDemo(){ if(!confirm('载入演示数据会覆盖当前所有数据，确定吗？')) return; S=defaultState(); save(); renderAll(); }
 function refreshAll(){ runSchedule(); renderSchedule(); renderDashboard(); renderPlan(); renderWeek(); renderIncoming(); renderTasks(); }
 function renderAll(){ fillAllOptions(); document.getElementById('monthPicker').value=S.month;
   document.getElementById('incDate').value=today(); document.getElementById('taskDate').value=today();
